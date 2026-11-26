@@ -99,7 +99,7 @@ Interactive API docs are at <http://localhost:3001/docs>.
 ## Running it against Discord
 
 1. Create an application in the Discord Developer Portal. Under **Bot**, enable the **Server Members Intent**. The code uses the `Guilds`, `GuildVoiceStates` and `GuildMembers` intents.
-2. Invite the bot with scopes `bot` and `applications.commands` and the permissions View Channels, Send Messages, Embed Links, Read Message History and Connect.
+2. Invite the bot with scopes `bot` and `applications.commands` and the permissions View Channels, Send Messages, Embed Links, Read Message History, Connect and Manage Roles (needed so event check-in can give out the event role; the bot's own role must sit above it).
 3. Under **OAuth2**, add the redirect `http://localhost:3000/api/auth/callback/discord`.
 4. Create the env files and fill them in (see [Configuration](#configuration)):
 
@@ -123,15 +123,20 @@ Set `DISCORD_DEV_GUILD_ID` during development: guild commands register instantly
 
 | Command | Who | What it does |
 |---|---|---|
-| `/create-meeting-type` | manager | Creates a meeting type: a name plus the roles expected to attend |
-| `/edit-meeting-type` | manager | Edits the name and roles. Affects future meetings only |
+| `/create-meeting-type` | manager | Creates a meeting type: a name, the roles expected to attend, and optionally roles to exclude. Members holding an excluded role are never counted as absent; they are still recorded if they attend |
+| `/edit-meeting-type` | manager | Edits the name, expected roles and excluded roles. Affects future meetings only |
 | `/delete-meeting-type` | manager | Archives a type so it can no longer start meetings. Past meetings keep their records |
 | `/start-meeting` | manager | Starts a meeting in your current voice channel, snapshots expected members, opens sessions for whoever is present |
 | `/pause-meeting` | manager | Pauses the meeting and closes every open session |
 | `/resume-meeting` | manager | Resumes and opens new sessions for whoever is in the channel |
 | `/end-meeting` | manager | Closes sessions, freezes stats, posts the attendance report |
 | `/cancel-meeting` | manager | Closes sessions and marks the meeting cancelled, with a reason. The record is kept |
-| `/meeting-status` | anyone | Shows who is in the live meeting |
+| `/start-event` | manager | Run in the text chat of the voice or stage channel hosting an event, with a title and a role. Starts a meeting that also posts a **Check in** button; attendees enter their name and email in a form only they can see and receive the role. Voice attendance is tracked as usual |
+| `/meeting-status` | anyone | Shows who is in the live meeting. For an event it is private to the person who ran it, restricted to managers, and also lists who has checked in |
+
+`/pause-meeting`, `/resume-meeting`, `/end-meeting`, `/cancel-meeting` and `/meeting-status` also work from a voice channel's own text chat, without being connected to the call.
+
+Event check-ins are listed in the dashboard (managers only, since they hold emails) with a CSV download for matching against other lists. One entry per Discord user, resubmitting edits it, and an email already used by someone else in the same event is rejected. Skipping the check-in is allowed; such people still appear in voice attendance and are flagged in the dashboard.
 
 Manager commands default to members with the **Manage Events** permission; a server admin can change that per command in Discord. The dashboard applies the same rule: anyone in the server can read, only members with Manage Events (or Administrator, or the owner) can edit.
 
@@ -185,12 +190,13 @@ pnpm typecheck
 pnpm test
 ```
 
-`pnpm test` runs 215 tests: 130 for the API, 63 for the bot, 21 for the dashboard and one end-to-end scenario. API tests run against `mongodb-memory-server`, so the real indexes and atomic updates are exercised; Mongoose is never mocked.
+`pnpm test` runs 305 tests: 164 for the API, 108 for the bot, 32 for the dashboard and one end-to-end scenario. API tests run against `mongodb-memory-server`, so the real indexes and atomic updates are exercised; Mongoose is never mocked.
 
 What the tests establish:
 
 - **Resolver correctness under concurrency.** Twenty concurrent joins for one member produce one session. A departure racing another member's join never closes the newcomer. Late or replayed observations change nothing.
 - **Lifecycle rules.** A session never spans a pause. A second start on a channel that already has a live meeting gets a clean 409. Stats frozen at the end equal the live calculation at that instant.
+- **Event check-in.** Twenty concurrent submits by one member produce one roster row. Two members racing for the same email: exactly one wins and the other gets a readable 409. Emails differing only by case or spaces collide, resubmitting edits and keeps the original time, and closed events reject check-ins.
 - **Sweeper.** An abandoned meeting is ended, backdated to its last activity, with sessions closed and stats frozen.
 - **Bot outage recovery, end to end** ([tests/e2e](tests/e2e/src/bot-outage-recovery.spec.ts)). The built API runs as a real process against MongoDB. The bot's real voice handler, queue and reconciler run against a fake gateway. A meeting starts, the bot is stopped while members leave and join, the test confirms the record is stale, then a fresh bot instance starts and after its single startup reconcile the open sessions equal the channel roster.
 - **Security rules.** Tokens are redacted from request logs. A dashboard token cannot touch another guild's data, cannot write without the manager claim, and cannot forge the editor's name.
@@ -218,6 +224,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck, 
 - The sweeper's thresholds (15 minutes empty, 12 hours maximum) are constants, not configuration.
 - Slash-command flows are covered by unit tests with mocked interactions. Nothing in the automated suite talks to the real Discord gateway.
 - On a host that suspends idle services, the bot must be woken before a meeting starts. See [docs/deployment.md](docs/deployment.md).
+- Event check-in cannot verify that someone owns the email they type. Wrong or borrowed addresses show up when the roster is matched against another list.
 - Not built: scheduling and reminders, excuse handling, spreadsheet export, per-member trends.
 
 ## Deployment
