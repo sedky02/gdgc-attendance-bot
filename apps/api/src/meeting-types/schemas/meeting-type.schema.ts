@@ -22,6 +22,9 @@ export class MeetingType {
   @Prop({ type: [MeetingTypeRoleSchema], default: [] })
   roles: MeetingTypeRole[];
 
+  @Prop({ type: [MeetingTypeRoleSchema], default: [] })
+  excludedRoles: MeetingTypeRole[];
+
   @Prop({ type: String, required: true })
   createdBy: string;
 

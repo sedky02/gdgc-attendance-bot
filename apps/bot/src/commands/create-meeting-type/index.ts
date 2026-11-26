@@ -3,11 +3,12 @@ import { apiClient } from "../../services/api-client.js";
 import { successEmbed } from "../../ui/embeds/success.embed.js";
 import { replyWithError } from "../../ui/reply-error.js";
 import { awaitModal, buildSingleFieldModal } from "../../ui/modals/text-input-modal.js";
-import { promptRoleSelect } from "../../ui/selects/role-select-prompt.js";
+import { promptExcludedRoles, promptRoleSelect } from "../../ui/selects/role-select-prompt.js";
 import { DEFAULT_MODAL_TIMEOUT_MS } from "../../ui/constants.js";
 import { replyGuildOnlyError } from "../../utils/interaction-guards.js";
+import { describeRoles } from "../../utils/describe-meeting-type-roles.js";
 import { rolesToSnapshot } from "../../utils/role-snapshot.js";
-import { NAME_INPUT_ID, ROLE_SELECT_ID } from "./constants.js";
+import { EXCLUDED_ROLE_SELECT_ID, NAME_INPUT_ID, NO_EXCLUSIONS_BUTTON_ID, ROLE_SELECT_ID } from "./constants.js";
 
 export const data = new SlashCommandBuilder()
   .setName("create-meeting-type")
@@ -43,21 +44,24 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 
     const roles = rolesToSnapshot(roleSelect.roles.values());
 
+    const exclusion = await promptExcludedRoles(roleSelect, {
+      selectId: EXCLUDED_ROLE_SELECT_ID,
+      noExclusionsButtonId: NO_EXCLUSIONS_BUTTON_ID,
+      content: `Roles to exclude from **${name}** (optional) — members with these roles are never counted as absent:`,
+      timeoutMs: DEFAULT_MODAL_TIMEOUT_MS,
+    });
+
     const meetingType = await apiClient.meetingTypes.create({
       guildId: interaction.guildId,
       name,
       roles,
+      excludedRoles: rolesToSnapshot(exclusion.roles),
       createdBy: interaction.user.id,
     });
 
-    await roleSelect.update({
+    await exclusion.interaction.update({
       content: null,
-      embeds: [
-        successEmbed(
-          `Created "${meetingType.name}"`,
-          `Expected roles: ${meetingType.roles.map((r) => r.nameSnapshot).join(", ")}`,
-        ),
-      ],
+      embeds: [successEmbed(`Created "${meetingType.name}"`, describeRoles(meetingType))],
       components: [],
     });
   } catch (error) {

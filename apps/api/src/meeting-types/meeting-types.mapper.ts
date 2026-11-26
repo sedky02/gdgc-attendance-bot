@@ -7,6 +7,7 @@ export function toMeetingTypeDto(doc: MeetingTypeDocument): MeetingTypeDto {
     guildId: doc.guildId,
     name: doc.name,
     roles: doc.roles.map((role) => ({ roleId: role.roleId, nameSnapshot: role.nameSnapshot })),
+    excludedRoles: (doc.excludedRoles ?? []).map((role) => ({ roleId: role.roleId, nameSnapshot: role.nameSnapshot })),
     createdBy: doc.createdBy,
     archived: doc.archived,
     createdAt: doc.createdAt,

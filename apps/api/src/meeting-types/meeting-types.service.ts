@@ -1,7 +1,13 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
-import type { CreateMeetingTypeDto, ListMeetingTypesQueryDto, MeetingType as MeetingTypeDto, UpdateMeetingTypeDto } from "@meeting-system/contracts";
+import type {
+  CreateMeetingTypeDto,
+  ListMeetingTypesQueryDto,
+  MeetingType as MeetingTypeDto,
+  MeetingTypeRole,
+  UpdateMeetingTypeDto,
+} from "@meeting-system/contracts";
 import { translateMongoWriteError } from "../common/utils/mongo-error.util.js";
 import { MeetingType, type MeetingTypeDocument } from "./schemas/meeting-type.schema.js";
 import { toMeetingTypeDto } from "./meeting-types.mapper.js";
@@ -25,11 +31,15 @@ export class MeetingTypesService {
   }
 
   async create(dto: CreateMeetingTypeDto): Promise<MeetingTypeDto> {
+    const excludedRoles = dto.excludedRoles ?? [];
+    assertNoRoleIsBothExpectedAndExcluded(dto.roles, excludedRoles);
+
     try {
       const doc = await this.meetingTypeModel.create({
         guildId: dto.guildId,
         name: dto.name,
         roles: dto.roles,
+        excludedRoles,
         createdBy: dto.createdBy,
         archived: false,
       });
@@ -40,7 +50,8 @@ export class MeetingTypesService {
   }
 
   async update(id: string, dto: UpdateMeetingTypeDto): Promise<MeetingTypeDto> {
-    await this.findOrThrow(id);
+    const existing = await this.findOrThrow(id);
+    assertNoRoleIsBothExpectedAndExcluded(dto.roles ?? existing.roles, dto.excludedRoles ?? existing.excludedRoles ?? []);
 
     try {
       const doc = await this.meetingTypeModel.findByIdAndUpdate(
@@ -48,6 +59,7 @@ export class MeetingTypesService {
         {
           ...(dto.name !== undefined && { name: dto.name }),
           ...(dto.roles !== undefined && { roles: dto.roles }),
+          ...(dto.excludedRoles !== undefined && { excludedRoles: dto.excludedRoles }),
         },
         { new: true },
       );
@@ -75,5 +87,14 @@ export class MeetingTypesService {
       throw new NotFoundException(`Meeting type ${id} not found`);
     }
     return doc;
+  }
+}
+
+function assertNoRoleIsBothExpectedAndExcluded(roles: MeetingTypeRole[], excludedRoles: MeetingTypeRole[]): void {
+  const expectedRoleIds = new Set(roles.map((role) => role.roleId));
+  const overlapping = excludedRoles.filter((role) => expectedRoleIds.has(role.roleId));
+  if (overlapping.length > 0) {
+    const names = overlapping.map((role) => role.nameSnapshot).join(", ");
+    throw new BadRequestException(`A role can't be both expected and excluded: ${names}.`);
   }
 }

@@ -71,6 +71,9 @@ export function MeetingTypeRow({
             <p className="text-xs text-slate-500">
               {meetingType.roles.length > 0 ? meetingType.roles.map((r) => r.nameSnapshot).join(", ") : "No expected roles"}
             </p>
+            {meetingType.excludedRoles.length > 0 && (
+              <p className="text-xs text-slate-500">Excluded: {meetingType.excludedRoles.map((r) => r.nameSnapshot).join(", ")}</p>
+            )}
           </div>
           {canManage && (
             <button type="button" onClick={() => setIsEditing(true)} className="text-sm font-medium text-slate-500 hover:underline">

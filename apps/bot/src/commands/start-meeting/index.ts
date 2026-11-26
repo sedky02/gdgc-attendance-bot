@@ -3,7 +3,6 @@ import {
   PermissionFlagsBits,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
-  type GuildMember,
 } from "discord.js";
 import type { ExpectedMember, MeetingType, PresentMember } from "@meeting-system/contracts";
 import { apiClient } from "../../services/api-client.js";
@@ -15,6 +14,7 @@ import { replyWithError } from "../../ui/reply-error.js";
 import { promptMeetingTypeSelect } from "../../ui/selects/meeting-type-select-prompt.js";
 import { DEFAULT_SELECT_TIMEOUT_MS } from "../../ui/constants.js";
 import { replyGuildOnlyError, replyNoMeetingTypesError, replyNotInVoiceChannelError } from "../../utils/interaction-guards.js";
+import { snapshotExpectedMembers } from "../../utils/expected-members.js";
 import { logger } from "../../logger.js";
 import { TYPE_SELECT_ID } from "./constants.js";
 
@@ -72,7 +72,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 
     await typeSelect.deferUpdate();
 
-    const expectedMembers = await snapshotExpectedMembers(guild, meetingType);
+    const expectedMembers = await fetchExpectedMembers(guild, meetingType);
     const presentMembers: PresentMember[] = voiceChannel.members
       .filter((member) => !member.user.bot)
       .map((member) => ({
@@ -121,28 +121,11 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   }
 }
 
-/**
- * Members expected to attend are whoever currently holds one of the type's
- * roles — snapshotted now so a role change next semester can't retroactively
- * rewrite this meeting's record. An empty role list means nobody is
- * specifically expected; anyone who attends shows up as unexpected.
- */
-async function snapshotExpectedMembers(
-  guild: ChatInputCommandInteraction["guild"],
-  meetingType: MeetingType,
-): Promise<ExpectedMember[]> {
-  if (!guild || meetingType.roles.length === 0) {
+async function fetchExpectedMembers(guild: NonNullable<ChatInputCommandInteraction["guild"]>, meetingType: MeetingType): Promise<ExpectedMember[]> {
+  if (meetingType.roles.length === 0) {
     return [];
   }
-
-  const expectedRoleIds = new Set(meetingType.roles.map((role) => role.roleId));
+  // Discord's member cache is often empty, so fetch before snapshotting.
   const members = await guild.members.fetch();
-
-  return members
-    .filter((member: GuildMember) => !member.user.bot && member.roles.cache.some((role) => expectedRoleIds.has(role.id)))
-    .map((member: GuildMember) => ({
-      discordUserId: member.id,
-      usernameSnapshot: member.user.username,
-      roleIds: [...member.roles.cache.keys()].filter((roleId) => roleId !== guild.id),
-    }));
+  return snapshotExpectedMembers(members.values(), guild.id, meetingType);
 }

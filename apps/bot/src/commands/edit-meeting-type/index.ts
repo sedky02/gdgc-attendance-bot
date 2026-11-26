@@ -3,12 +3,13 @@ import { apiClient } from "../../services/api-client.js";
 import { successEmbed } from "../../ui/embeds/success.embed.js";
 import { replyWithError } from "../../ui/reply-error.js";
 import { awaitModal, buildSingleFieldModal } from "../../ui/modals/text-input-modal.js";
-import { promptRoleSelect } from "../../ui/selects/role-select-prompt.js";
+import { promptExcludedRoles, promptRoleSelect } from "../../ui/selects/role-select-prompt.js";
 import { promptMeetingTypeSelect } from "../../ui/selects/meeting-type-select-prompt.js";
 import { DEFAULT_MODAL_TIMEOUT_MS } from "../../ui/constants.js";
 import { replyGuildOnlyError, replyNoMeetingTypesError } from "../../utils/interaction-guards.js";
+import { describeRoles } from "../../utils/describe-meeting-type-roles.js";
 import { rolesToSnapshot } from "../../utils/role-snapshot.js";
-import { NAME_INPUT_ID, ROLE_SELECT_ID, TYPE_SELECT_ID } from "./constants.js";
+import { EXCLUDED_ROLE_SELECT_ID, NAME_INPUT_ID, NO_EXCLUSIONS_BUTTON_ID, ROLE_SELECT_ID, TYPE_SELECT_ID } from "./constants.js";
 
 export const data = new SlashCommandBuilder()
   .setName("edit-meeting-type")
@@ -67,18 +68,23 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 
     const roles = rolesToSnapshot(roleSelect.roles.values());
 
-    const updated = await apiClient.meetingTypes.update(meetingType.id, { name, roles });
+    const exclusion = await promptExcludedRoles(roleSelect, {
+      selectId: EXCLUDED_ROLE_SELECT_ID,
+      noExclusionsButtonId: NO_EXCLUSIONS_BUTTON_ID,
+      content: `Roles to exclude from **${name}** (optional) — members with these roles are never counted as absent:`,
+      defaultRoleIds: meetingType.excludedRoles.map((role) => role.roleId),
+      timeoutMs: DEFAULT_MODAL_TIMEOUT_MS,
+    });
 
-    await roleSelect.update({
+    const updated = await apiClient.meetingTypes.update(meetingType.id, {
+      name,
+      roles,
+      excludedRoles: rolesToSnapshot(exclusion.roles),
+    });
+
+    await exclusion.interaction.update({
       content: null,
-      embeds: [
-        successEmbed(
-          `Updated "${updated.name}"`,
-          updated.roles.length > 0
-            ? `Expected roles: ${updated.roles.map((r) => r.nameSnapshot).join(", ")}`
-            : "No expected roles set — anyone who attends counts as expected.",
-        ),
-      ],
+      embeds: [successEmbed(`Updated "${updated.name}"`, describeRoles(updated))],
       components: [],
     });
   } catch (error) {

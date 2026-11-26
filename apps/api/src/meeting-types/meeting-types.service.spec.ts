@@ -4,7 +4,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { getModelToken, MongooseModule } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import { Types } from "mongoose";
-import { NotFoundException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { MeetingTypesService } from "./meeting-types.service.js";
 import { MeetingType, MeetingTypeSchema } from "./schemas/meeting-type.schema.js";
 
@@ -101,5 +101,59 @@ describe("MeetingTypesService", () => {
   it("throws NotFoundException for an unknown id", async () => {
     const fakeId = new Types.ObjectId().toString();
     await expect(service.get(fakeId)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe("excluded roles", () => {
+    const expected = [{ roleId: "role-1", nameSnapshot: "Member" }];
+    const excluded = [{ roleId: "role-2", nameSnapshot: "Board" }];
+
+    it("defaults to no excluded roles", async () => {
+      const created = await service.create({ guildId, name: "Weekly", roles: expected, createdBy: "user-1" });
+
+      expect(created.excludedRoles).toEqual([]);
+    });
+
+    it("reads a document stored before excluded roles existed as having none", async () => {
+      const legacy = await model.collection.insertOne({
+        guildId,
+        name: "Legacy",
+        roles: expected,
+        createdBy: "user-1",
+        archived: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const fetched = await service.get(legacy.insertedId.toString());
+
+      expect(fetched.excludedRoles).toEqual([]);
+    });
+
+    it("stores excluded roles on create and replaces them on update", async () => {
+      const created = await service.create({ guildId, name: "Weekly", roles: expected, excludedRoles: excluded, createdBy: "user-1" });
+      expect(created.excludedRoles).toEqual(excluded);
+
+      const cleared = await service.update(created.id, { excludedRoles: [] });
+      expect(cleared.excludedRoles).toEqual([]);
+      expect(cleared.roles).toEqual(expected);
+    });
+
+    it("rejects a role that is both expected and excluded on create", async () => {
+      await expect(
+        service.create({ guildId, name: "Weekly", roles: expected, excludedRoles: expected, createdBy: "user-1" }),
+      ).rejects.toThrow("A role can't be both expected and excluded: Member.");
+    });
+
+    it("rejects an update that makes a stored expected role excluded", async () => {
+      const created = await service.create({ guildId, name: "Weekly", roles: expected, createdBy: "user-1" });
+
+      await expect(service.update(created.id, { excludedRoles: expected })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it("rejects an update that makes a stored excluded role expected", async () => {
+      const created = await service.create({ guildId, name: "Weekly", roles: expected, excludedRoles: excluded, createdBy: "user-1" });
+
+      await expect(service.update(created.id, { roles: excluded })).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 });
