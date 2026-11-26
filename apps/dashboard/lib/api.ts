@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
+  EventCheckinSchema,
   MeetingReportSchema,
   MeetingSchema,
   MeetingsPageSchema,
   MeetingTypeSchema,
+  type EventCheckin,
   type ManualAttendanceDto,
   type Meeting,
   type MeetingReport,
@@ -81,6 +83,9 @@ export const api = {
 
     updateSummary: async (token: string, id: string, dto: UpdateMeetingSummaryDto): Promise<Meeting> =>
       MeetingSchema.parse(await apiFetch(`/meetings/${id}/summary`, token, { method: "PATCH", body: JSON.stringify(dto) })),
+
+    listCheckins: async (token: string, id: string): Promise<EventCheckin[]> =>
+      z.array(EventCheckinSchema).parse(await apiFetch(`/meetings/${id}/checkins`, token)),
 
     manualCorrection: async (token: string, meetingId: string, dto: ManualAttendanceDto) =>
       apiFetch(`/meetings/${meetingId}/attendance/manual`, token, { method: "POST", body: JSON.stringify(dto) }),

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { MeetingType, MeetingTypeSchema } from "../src/meeting-types/schemas/meeting-type.schema.js";
 import { Meeting, MeetingSchema } from "../src/meetings/schemas/meeting.schema.js";
 import { Attendance, AttendanceSchema } from "../src/attendance/schemas/attendance.schema.js";
+import { EventCheckin, EventCheckinSchema } from "../src/event-checkins/schemas/event-checkin.schema.js";
 import { DEMO_GUILD, DEMO_USER } from "@meeting-system/contracts";
 
 const SEED_GUILD_ID = DEMO_GUILD.id;
@@ -10,6 +11,7 @@ const CREATED_BY = DEMO_USER.discordUserId;
 
 const TECHNICAL_ROLE_ID = "222222222222222222";
 const OFFICER_ROLE_ID = "333333333333333333";
+const GIT_WORKSHOP_ROLE_ID = "444444444444444445";
 
 const aymen = { discordUserId: "555555555555555555", usernameSnapshot: "aymen", displayNameSnapshot: "Aymen" };
 const sami = { discordUserId: "666666666666666666", usernameSnapshot: "sami", displayNameSnapshot: "Sami" };
@@ -27,11 +29,14 @@ async function seed() {
   const MeetingTypeModel = mongoose.model(MeetingType.name, MeetingTypeSchema);
   const MeetingModel = mongoose.model(Meeting.name, MeetingSchema);
   const AttendanceModel = mongoose.model(Attendance.name, AttendanceSchema);
+  const EventCheckinModel = mongoose.model(EventCheckin.name, EventCheckinSchema);
 
   // Idempotent: wipe this guild's seed data before writing it again so the
   // script can run repeatedly without accumulating duplicates.
   const existingMeetings = await MeetingModel.find({ guildId: SEED_GUILD_ID }, "_id");
-  await AttendanceModel.deleteMany({ meeting: { $in: existingMeetings.map((m) => m._id) } });
+  const existingMeetingIds = existingMeetings.map((m) => m._id);
+  await AttendanceModel.deleteMany({ meeting: { $in: existingMeetingIds } });
+  await EventCheckinModel.deleteMany({ meeting: { $in: existingMeetingIds } });
   await MeetingModel.deleteMany({ guildId: SEED_GUILD_ID });
   await MeetingTypeModel.deleteMany({ guildId: SEED_GUILD_ID });
 
@@ -106,7 +111,60 @@ async function seed() {
     stats: { presentCount: 2, expectedCount: 4, unexpectedCount: 0, durationMs: 4_320_000 },
   });
 
+  const gitWorkshop = await MeetingModel.create({
+    guildId: SEED_GUILD_ID,
+    kind: "EVENT_CHECKIN",
+    meetingType: null,
+    event: { title: "Intro to Git workshop", roleId: GIT_WORKSHOP_ROLE_ID, roleNameSnapshot: "Git workshop attendee", messageId: "999999999999999999" },
+    voiceChannelIds: ["303030303030303030"],
+    status: "COMPLETED",
+    startedBy: CREATED_BY,
+    startedAt: new Date("2026-08-10T17:00:00Z"),
+    endedBy: CREATED_BY,
+    endedAt: new Date("2026-08-10T18:30:00Z"),
+    cancelReason: null,
+    pauses: [],
+    expectedMembers: [],
+    summary: null,
+    summaryUpdatedBy: null,
+    summaryUpdatedAt: null,
+    stats: { presentCount: 3, expectedCount: 0, unexpectedCount: 3, durationMs: 5_400_000 },
+  });
+
+  await EventCheckinModel.create(
+    [
+      { ...aymen, name: "Aymen Sedki", email: "aymen@example.com", checkedInAt: new Date("2026-08-10T17:04:00Z") },
+      { ...sami, name: "Sami Ben Ali", email: "sami@example.com", checkedInAt: new Date("2026-08-10T17:06:00Z") },
+      { ...ali, name: "Ali Trabelsi", email: "ali@example.com", checkedInAt: new Date("2026-08-10T17:15:00Z") },
+    ].map(({ discordUserId, usernameSnapshot, name, email, checkedInAt }) => ({
+      guildId: SEED_GUILD_ID,
+      meeting: gitWorkshop._id,
+      discordUserId,
+      usernameSnapshot,
+      name,
+      email,
+      checkedInAt,
+    })),
+  );
+
   await AttendanceModel.create([
+    // Git workshop event — Ahmed joined the call but never checked in; Ali checked in but isn't in the voice record.
+    ...[aymen, sami, ahmed].map((member) => ({
+      guildId: SEED_GUILD_ID,
+      meeting: gitWorkshop._id,
+      ...member,
+      expected: false,
+      sessions: [{ joinedAt: new Date("2026-08-10T17:00:00Z"), leftAt: new Date("2026-08-10T18:30:00Z"), source: "EVENT" }],
+      manuallyEdited: false,
+      editedBy: null,
+      stats: {
+        firstJoinedAt: new Date("2026-08-10T17:00:00Z"),
+        latenessMs: 0,
+        totalDurationMs: 5_400_000,
+        sessionCount: 1,
+      },
+    })),
+
     // Meeting 1 — Weekly Technical Meeting, 3 of 4 expected members present.
     {
       guildId: SEED_GUILD_ID,
@@ -238,7 +296,7 @@ async function seed() {
   ]);
 
   console.log(
-    `Seeded guild ${SEED_GUILD_ID}: 2 meeting types, 3 completed meetings, 8 attendance records.`,
+    `Seeded guild ${SEED_GUILD_ID}: 2 meeting types, 3 completed meetings and 1 event check-in meeting, 11 attendance records, 3 check-ins.`,
   );
 
   await mongoose.disconnect();

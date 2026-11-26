@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SummaryEditor } from "@/components/meetings/summary-editor";
 import { AttendanceTable } from "@/components/meetings/attendance-table";
+import { CheckinRoster } from "@/components/meetings/checkin-roster";
 import { formatDateTime, formatDuration, formatTime } from "@/lib/format";
 
 export default async function MeetingDetailPage({ params }: { params: { id: string } }) {
@@ -39,17 +40,26 @@ export default async function MeetingDetailPage({ params }: { params: { id: stri
       </div>
 
       {meeting.stats && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <p className="text-xs font-medium uppercase text-slate-500">Present</p>
-            <p className="mt-1 text-xl font-semibold text-slate-900">
-              {meeting.stats.presentCount}/{meeting.stats.expectedCount}
-            </p>
-          </Card>
-          <Card>
-            <p className="text-xs font-medium uppercase text-slate-500">Unexpected</p>
-            <p className="mt-1 text-xl font-semibold text-slate-900">{meeting.stats.unexpectedCount}</p>
-          </Card>
+        <div className={`grid grid-cols-1 gap-4 ${meeting.event ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+          {meeting.event ? (
+            <Card>
+              <p className="text-xs font-medium uppercase text-slate-500">Joined the channel</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">{meeting.stats.presentCount}</p>
+            </Card>
+          ) : (
+            <>
+              <Card>
+                <p className="text-xs font-medium uppercase text-slate-500">Present</p>
+                <p className="mt-1 text-xl font-semibold text-slate-900">
+                  {meeting.stats.presentCount}/{meeting.stats.expectedCount}
+                </p>
+              </Card>
+              <Card>
+                <p className="text-xs font-medium uppercase text-slate-500">Unexpected</p>
+                <p className="mt-1 text-xl font-semibold text-slate-900">{meeting.stats.unexpectedCount}</p>
+              </Card>
+            </>
+          )}
           <Card>
             <p className="text-xs font-medium uppercase text-slate-500">Duration</p>
             <p className="mt-1 text-xl font-semibold text-slate-900">{formatDuration(meeting.stats.durationMs)}</p>
@@ -75,8 +85,19 @@ export default async function MeetingDetailPage({ params }: { params: { id: stri
           meetingId={meeting.id}
           editorName={session.user.username}
           canManage={session.canManage}
+          showCheckedIn={meeting.event !== null}
         />
       </Card>
+
+      {meeting.event && session.canManage && (
+        <Card>
+          <CheckinRoster
+            apiToken={session.apiToken}
+            meetingId={meeting.id}
+            isLive={meeting.status === "ACTIVE" || meeting.status === "PAUSED"}
+          />
+        </Card>
+      )}
     </div>
   );
 }

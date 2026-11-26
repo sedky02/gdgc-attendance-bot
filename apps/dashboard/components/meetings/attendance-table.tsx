@@ -15,11 +15,14 @@ export function AttendanceTable({
   meetingId,
   editorName,
   canManage,
+  showCheckedIn = false,
 }: {
   apiToken: string;
   meetingId: string;
   editorName: string;
   canManage: boolean;
+  /** Event meetings only: adds a column marking who also checked in with their name and email. */
+  showCheckedIn?: boolean;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addingUserId, setAddingUserId] = useState<string | null>(null);
@@ -32,6 +35,15 @@ export function AttendanceTable({
       return status === "ACTIVE" || status === "PAUSED" ? LIVE_POLL_INTERVAL_MS : false;
     },
   });
+
+  // Same query key as the roster table, so the two share one request. The roster is manager-only.
+  const checkedInEnabled = showCheckedIn && canManage;
+  const checkinsQuery = useQuery({
+    queryKey: ["meeting-checkins", meetingId],
+    queryFn: () => api.meetings.listCheckins(apiToken, meetingId),
+    enabled: checkedInEnabled,
+  });
+  const checkedInUserIds = new Set(checkinsQuery.data?.map((entry) => entry.discordUserId));
 
   if (reportQuery.isLoading) {
     return <p className="text-sm text-slate-500">Loading attendance…</p>;
@@ -69,6 +81,7 @@ export function AttendanceTable({
                   <th className="py-2 pr-4 font-medium">Duration</th>
                   <th className="py-2 pr-4 font-medium">Sessions</th>
                   <th className="py-2 pr-4 font-medium">Late</th>
+                  {checkedInEnabled && <th className="py-2 pr-4 font-medium">Checked in</th>}
                   <th className="py-2 font-medium" />
                 </tr>
               </thead>
@@ -101,6 +114,9 @@ export function AttendanceTable({
                       <td className="py-2 pr-4 text-slate-600">
                         {a.stats && a.stats.latenessMs > 0 ? formatDuration(a.stats.latenessMs) : "—"}
                       </td>
+                      {checkedInEnabled && (
+                        <td className="py-2 pr-4 text-slate-600">{checkedInUserIds.has(a.discordUserId) ? "Yes" : "—"}</td>
+                      )}
                       <td className="py-2 text-right">
                         {canManage && (
                           <button
@@ -115,7 +131,7 @@ export function AttendanceTable({
                     </tr>
                     {editingId === a.id && (
                       <tr>
-                        <td colSpan={6} className="pb-2">
+                        <td colSpan={checkedInEnabled ? 7 : 6} className="pb-2">
                           <EditSessionForm
                             apiToken={apiToken}
                             attendanceId={a.id}

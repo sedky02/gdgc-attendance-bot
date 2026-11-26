@@ -85,13 +85,16 @@ export default async function MeetingsPage({
                       <Link href={`/meetings/${meeting.id}`} className="font-medium text-slate-900 hover:underline">
                         {meetingLabel(meeting, typeNames)}
                       </Link>
+                      {meeting.event && (
+                        <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">Event</span>
+                      )}
                     </td>
                     <td className="py-2 pr-4 text-slate-600">{formatDateTime(meeting.startedAt)}</td>
                     <td className="py-2 pr-4">
                       <StatusBadge status={meeting.status} />
                     </td>
                     <td className="py-2 text-slate-600">
-                      {meeting.stats ? `${meeting.stats.presentCount}/${meeting.stats.expectedCount}` : "—"}
+                      {!meeting.stats ? "—" : meeting.event ? meeting.stats.presentCount : `${meeting.stats.presentCount}/${meeting.stats.expectedCount}`}
                     </td>
                   </tr>
                 ))}

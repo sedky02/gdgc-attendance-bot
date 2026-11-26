@@ -53,6 +53,7 @@ export function LiveActiveMeetings({ apiToken, guildId }: { apiToken: string; gu
             <li key={meeting.id} className="flex items-center justify-between py-2">
               <Link href={`/meetings/${meeting.id}`} className="text-sm font-medium text-slate-900 hover:underline">
                 {meetingLabel(meeting, typeNames)}
+                {meeting.event && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">Event</span>}
               </Link>
               <div className="flex items-center gap-3 text-xs text-slate-500">
                 <span>started {formatTime(meeting.startedAt)}</span>
