@@ -1,3 +1,4 @@
+import { checkinsApi } from "./api/checkins.api.js";
 import { internalApi } from "./api/internal.api.js";
 import { meetingsApi } from "./api/meetings.api.js";
 import { meetingTypesApi } from "./api/meeting-types.api.js";
@@ -9,5 +10,6 @@ export const apiClient = {
   ping: internalApi.ping,
   meetingTypes: meetingTypesApi,
   meetings: meetingsApi,
+  checkins: checkinsApi,
   internal: internalApi,
 };

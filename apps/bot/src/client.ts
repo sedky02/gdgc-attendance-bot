@@ -1,4 +1,10 @@
-import { Client, Collection, GatewayIntentBits, type ChatInputCommandInteraction, type SlashCommandBuilder } from "discord.js";
+import {
+  Client,
+  Collection,
+  GatewayIntentBits,
+  type ChatInputCommandInteraction,
+  type RESTPostAPIChatInputApplicationCommandsJSONBody,
+} from "discord.js";
 import * as pingCommand from "./commands/ping/index.js";
 import * as createMeetingTypeCommand from "./commands/create-meeting-type/index.js";
 import * as editMeetingTypeCommand from "./commands/edit-meeting-type/index.js";
@@ -9,9 +15,11 @@ import * as resumeMeetingCommand from "./commands/resume-meeting/index.js";
 import * as endMeetingCommand from "./commands/end-meeting/index.js";
 import * as cancelMeetingCommand from "./commands/cancel-meeting/index.js";
 import * as meetingStatusCommand from "./commands/meeting-status/index.js";
+import * as startEventCommand from "./commands/start-event/index.js";
 
 export interface Command {
-  data: SlashCommandBuilder;
+  // Commands with options build a SlashCommandOptionsOnlyBuilder, so accept anything that serializes.
+  data: { name: string; toJSON(): RESTPostAPIChatInputApplicationCommandsJSONBody };
   execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
 }
 
@@ -27,6 +35,7 @@ export const commands = new Collection<string, Command>(
     endMeetingCommand,
     cancelMeetingCommand,
     meetingStatusCommand,
+    startEventCommand,
   ].map((command) => [command.data.name, command]),
 );
 

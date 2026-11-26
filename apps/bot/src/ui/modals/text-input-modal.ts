@@ -11,38 +11,55 @@ import {
 /** The interaction kinds discord.js actually allows to call `showModal()` on. */
 type ModalTriggerInteraction = ChatInputCommandInteraction | MessageComponentInteraction;
 
-interface SingleFieldModalOptions {
-  customId: string;
-  title: string;
-  label: string;
+interface ModalFieldOptions {
   fieldId: string;
+  label: string;
   style?: TextInputStyle;
   maxLength?: number;
   required?: boolean;
+  placeholder?: string;
   /** Pre-fills the field — used by /edit-meeting-type to show the current name. */
   value?: string;
 }
 
-/** Builds a modal with exactly one labeled text field, via the Components v2
+interface ModalOptions {
+  customId: string;
+  title: string;
+  fields: ModalFieldOptions[];
+}
+
+type SingleFieldModalOptions = Omit<ModalOptions, "fields"> & ModalFieldOptions;
+
+/** Builds a modal with labeled text fields, via the Components v2
  * `LabelBuilder` API (not the deprecated `TextInputBuilder.setLabel` /
  * `ModalBuilder.addComponents`). */
-export function buildSingleFieldModal(opts: SingleFieldModalOptions): ModalBuilder {
-  const textInput = new TextInputBuilder()
-    .setCustomId(opts.fieldId)
-    .setStyle(opts.style ?? TextInputStyle.Short)
-    .setRequired(opts.required ?? true);
+export function buildModal(opts: ModalOptions): ModalBuilder {
+  const modal = new ModalBuilder().setCustomId(opts.customId).setTitle(opts.title);
 
-  if (opts.maxLength !== undefined) {
-    textInput.setMaxLength(opts.maxLength);
-  }
-  if (opts.value !== undefined) {
-    textInput.setValue(opts.value);
+  for (const field of opts.fields) {
+    const textInput = new TextInputBuilder()
+      .setCustomId(field.fieldId)
+      .setStyle(field.style ?? TextInputStyle.Short)
+      .setRequired(field.required ?? true);
+
+    if (field.maxLength !== undefined) {
+      textInput.setMaxLength(field.maxLength);
+    }
+    if (field.placeholder !== undefined) {
+      textInput.setPlaceholder(field.placeholder);
+    }
+    if (field.value !== undefined) {
+      textInput.setValue(field.value);
+    }
+
+    modal.addLabelComponents(new LabelBuilder().setLabel(field.label).setTextInputComponent(textInput));
   }
 
-  return new ModalBuilder()
-    .setCustomId(opts.customId)
-    .setTitle(opts.title)
-    .addLabelComponents(new LabelBuilder().setLabel(opts.label).setTextInputComponent(textInput));
+  return modal;
+}
+
+export function buildSingleFieldModal({ customId, title, ...field }: SingleFieldModalOptions): ModalBuilder {
+  return buildModal({ customId, title, fields: [field] });
 }
 
 /**

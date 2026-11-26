@@ -17,6 +17,25 @@ type ResolvableInteraction = ChatInputCommandInteraction | ModalSubmitInteractio
 const SELECT_ID = "find-live-meeting-select";
 
 /**
+ * A voice channel's text chat shares the channel's id, so a command typed
+ * there targets that channel's meeting even if the caller isn't connected.
+ * That's the more explicit signal, so it wins over where the caller is
+ * sitting in voice.
+ */
+export function pickMeetingForChannels(
+  candidates: readonly Meeting[],
+  channels: { chatChannelId: string | null; voiceChannelId: string | null },
+): Meeting | undefined {
+  const chatChannelId = channels.chatChannelId;
+  const inChat = chatChannelId ? candidates.find((meeting) => meeting.voiceChannelIds.includes(chatChannelId)) : undefined;
+  if (inChat) {
+    return inChat;
+  }
+  const voiceChannelId = channels.voiceChannelId;
+  return voiceChannelId ? candidates.find((meeting) => meeting.voiceChannelIds.includes(voiceChannelId)) : undefined;
+}
+
+/**
  * Resolves which meeting a lifecycle command (/pause, /resume, /end, /cancel)
  * should act on. Prefers the meeting running in the caller's current voice
  * channel; falls back to a select menu over all matching live meetings so a
@@ -55,8 +74,10 @@ export async function findLiveMeetingForInteraction(
     return null;
   }
   const member = await guild.members.fetch(interaction.user.id);
-  const voiceChannelId = member.voice.channelId;
-  const direct = voiceChannelId ? candidates.find((meeting) => meeting.voiceChannelIds.includes(voiceChannelId)) : undefined;
+  const direct = pickMeetingForChannels(candidates, {
+    chatChannelId: interaction.channelId,
+    voiceChannelId: member.voice.channelId,
+  });
   if (direct) {
     return direct;
   }
@@ -72,7 +93,7 @@ export async function findLiveMeetingForInteraction(
       .setPlaceholder("Select a meeting")
       .addOptions(
         candidates.map((meeting) => ({
-          label: `${meeting.voiceChannelIds.join(", ")} — ${meeting.status}`,
+          label: `${meeting.event?.title ?? meeting.voiceChannelIds.join(", ")} — ${meeting.status}`,
           value: meeting.id,
         })),
       ),

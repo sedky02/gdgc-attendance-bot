@@ -6,6 +6,8 @@ import {
   MeetingSchema,
   PauseMeetingDto,
   ResumeMeetingDto,
+  SetEventMessageDto,
+  StartEventDto,
   StartMeetingDto,
   SyncAttendanceDto,
   type Attendance,
@@ -21,6 +23,12 @@ export const meetingsApi = {
 
   start: async (dto: StartMeetingDto): Promise<Meeting> =>
     MeetingSchema.parse(await httpClient.post<unknown>("/meetings", dto)),
+
+  startEvent: async (dto: StartEventDto): Promise<Meeting> =>
+    MeetingSchema.parse(await httpClient.post<unknown>("/meetings/events", dto)),
+
+  setEventMessage: async (id: string, dto: SetEventMessageDto): Promise<Meeting> =>
+    MeetingSchema.parse(await httpClient.patch<unknown>(`/meetings/${id}/event-message`, dto)),
 
   getById: async (id: string): Promise<Meeting> => MeetingSchema.parse(await httpClient.get<unknown>(`/meetings/${id}`)),
 

@@ -2,6 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder, TextInputStyle, type ChatInpu
 import { apiClient } from "../../services/api-client.js";
 import { untrackMeeting } from "../../services/reconciler.js";
 import { refreshRosterMessage, untrackRosterMessage } from "../../services/roster-message.js";
+import { closeCheckinMessage } from "../../interactions/event-checkin/checkin-message.js";
 import { findLiveMeetingForInteraction } from "../../utils/find-live-meeting.js";
 import { successEmbed } from "../../ui/embeds/success.embed.js";
 import { replyWithError } from "../../ui/reply-error.js";
@@ -47,6 +48,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     untrackMeeting(meeting.id);
     await refreshRosterMessage(meeting.id);
     untrackRosterMessage(meeting.id);
+    await closeCheckinMessage(modalSubmit.client, meeting, "This event was cancelled.");
 
     await modalSubmit.editReply({ content: null, embeds: [successEmbed("Meeting cancelled", cancelReason)], components: [] });
   } catch (error) {
