@@ -19,3 +19,14 @@ export function formatDate(date: Date): string {
 export function formatDateTime(date: Date): string {
   return `${formatDate(date)} · ${formatTime(date)}`;
 }
+
+/** An event's title, or the name of the meeting's type. */
+export function meetingLabel(
+  meeting: { event: { title: string } | null; meetingType: string | null },
+  typeNames: Record<string, string>,
+): string {
+  if (meeting.event) {
+    return meeting.event.title;
+  }
+  return (meeting.meetingType && typeNames[meeting.meetingType]) || "Meeting";
+}

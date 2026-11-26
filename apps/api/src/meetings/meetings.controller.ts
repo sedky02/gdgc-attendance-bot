@@ -7,6 +7,8 @@ import {
   ListMeetingsQueryDto,
   PauseMeetingDto,
   ResumeMeetingDto,
+  SetEventMessageDto,
+  StartEventDto,
   StartMeetingDto,
   UpdateMeetingSummaryDto,
 } from "@meeting-system/contracts";
@@ -47,6 +49,32 @@ export class MeetingsController {
   @ApiConflictResponse({ description: "Meeting type is archived, or the channel already has a live meeting" })
   start(@Body(new ZodValidationPipe(StartMeetingDto)) dto: StartMeetingDto) {
     return this.meetingLifecycleService.start(dto);
+  }
+
+  @Post("events")
+  @ServiceOnly()
+  @ApiOperation({
+    summary: "Start an event check-in meeting",
+    description:
+      "A voice-channel meeting that also collects a name and email from each attendee. Voice presence is tracked as " +
+      "usual; there is no meeting type and nobody is pre-expected. The one-live-meeting-per-channel rule still applies.",
+  })
+  @ApiContractBody("StartEventDto")
+  @ApiContractResponse(201, "Meeting", { description: "The event meeting, now ACTIVE" })
+  @ApiConflictResponse({ description: "The channel already has a live meeting" })
+  startEvent(@Body(new ZodValidationPipe(StartEventDto)) dto: StartEventDto) {
+    return this.meetingLifecycleService.startEvent(dto);
+  }
+
+  @Patch(":id/event-message")
+  @ServiceOnly()
+  @ApiOperation({ summary: "Record the check-in message id", description: "Lets the bot find and disable the check-in button after a restart." })
+  @ApiParam({ name: "id", description: "Event meeting id" })
+  @ApiContractBody("SetEventMessageDto")
+  @ApiContractResponse(200, "Meeting")
+  @ApiNotFoundResponse({ description: "Event meeting not found" })
+  setEventMessage(@Param("id") id: string, @Body(new ZodValidationPipe(SetEventMessageDto)) dto: SetEventMessageDto) {
+    return this.meetingLifecycleService.setEventMessage(id, dto);
   }
 
   @Get()

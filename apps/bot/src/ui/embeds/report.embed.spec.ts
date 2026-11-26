@@ -8,7 +8,9 @@ function buildReport(overrides: Partial<MeetingReport> = {}): MeetingReport {
     meeting: {
       id: "meeting-1",
       guildId: "guild-1",
+      kind: "VOICE",
       meetingType: "type-1",
+      event: null,
       voiceChannelIds: ["channel-1"],
       status: "COMPLETED",
       startedBy: "manager-1",

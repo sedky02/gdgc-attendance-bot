@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MeetingStatus } from "./enums.js";
+import { MeetingKind, MeetingStatus } from "./enums.js";
+import { EventDetailsSchema } from "./event-checkin.js";
 import { PresentMemberSchema } from "./attendance.js";
 
 export const MeetingPauseSchema = z.object({
@@ -26,7 +27,10 @@ export type MeetingStats = z.infer<typeof MeetingStatsSchema>;
 export const MeetingSchema = z.object({
   id: z.string(),
   guildId: z.string(),
-  meetingType: z.string(),
+  kind: MeetingKind,
+  // Null for event check-in meetings, which have a title and role instead of a type.
+  meetingType: z.string().nullable(),
+  event: EventDetailsSchema.nullable(),
   voiceChannelIds: z.array(z.string()).min(1),
   status: MeetingStatus,
 

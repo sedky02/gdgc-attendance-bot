@@ -21,12 +21,14 @@ export default async function MeetingDetailPage({ params }: { params: { id: stri
     notFound();
   }
 
-  const meetingType = await api.meetingTypes.get(session.apiToken, meeting.meetingType).catch(() => null);
+  const meetingType = meeting.meetingType
+    ? await api.meetingTypes.get(session.apiToken, meeting.meetingType).catch(() => null)
+    : null;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{meetingType?.name ?? "Meeting"}</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{meeting.event?.title ?? meetingType?.name ?? "Meeting"}</h1>
         <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-slate-500">
           <span>
             {formatDateTime(meeting.startedAt)} → {meeting.endedAt ? formatTime(meeting.endedAt) : "ongoing"}

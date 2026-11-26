@@ -3,6 +3,7 @@ import { apiClient } from "../../services/api-client.js";
 import { untrackMeeting } from "../../services/reconciler.js";
 import { untrackRosterMessage } from "../../services/roster-message.js";
 import { findLiveMeetingForInteraction } from "../../utils/find-live-meeting.js";
+import { resolveMeetingTitle } from "../../utils/meeting-title.js";
 import { reportEmbed } from "../../ui/embeds/report.embed.js";
 import { replyWithError } from "../../ui/reply-error.js";
 
@@ -21,14 +22,11 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     await apiClient.meetings.end(meeting.id, { endedBy: interaction.user.id, observedAt: new Date() });
     untrackMeeting(meeting.id);
 
-    const [report, meetingType] = await Promise.all([
-      apiClient.meetings.getReport(meeting.id),
-      apiClient.meetingTypes.get(meeting.meetingType),
-    ]);
+    const [report, title] = await Promise.all([apiClient.meetings.getReport(meeting.id), resolveMeetingTitle(meeting)]);
 
     untrackRosterMessage(meeting.id);
 
-    await interaction.editReply({ content: null, embeds: [reportEmbed(meetingType.name, report)], components: [] });
+    await interaction.editReply({ content: null, embeds: [reportEmbed(title, report)], components: [] });
   } catch (error) {
     await replyWithError(interaction, error, { mode: "editReply", fallbackMessage: "Something went wrong." });
   }

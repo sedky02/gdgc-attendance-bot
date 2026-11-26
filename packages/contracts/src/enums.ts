@@ -8,3 +8,6 @@ export type SessionSource = z.infer<typeof SessionSource>;
 
 export const ResolvePresenceScope = z.enum(["FULL", "PARTIAL"]);
 export type ResolvePresenceScope = z.infer<typeof ResolvePresenceScope>;
+
+export const MeetingKind = z.enum(["VOICE", "EVENT_CHECKIN"]);
+export type MeetingKind = z.infer<typeof MeetingKind>;

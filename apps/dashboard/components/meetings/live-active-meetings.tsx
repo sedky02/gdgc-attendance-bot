@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatTime } from "@/lib/format";
+import { formatTime, meetingLabel } from "@/lib/format";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -52,7 +52,7 @@ export function LiveActiveMeetings({ apiToken, guildId }: { apiToken: string; gu
           {meetingsQuery.data.map((meeting) => (
             <li key={meeting.id} className="flex items-center justify-between py-2">
               <Link href={`/meetings/${meeting.id}`} className="text-sm font-medium text-slate-900 hover:underline">
-                {typeNames[meeting.meetingType] ?? "Meeting"}
+                {meetingLabel(meeting, typeNames)}
               </Link>
               <div className="flex items-center gap-3 text-xs text-slate-500">
                 <span>started {formatTime(meeting.startedAt)}</span>

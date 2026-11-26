@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import { apiClient } from "../../services/api-client.js";
 import { findLiveMeetingForInteraction } from "../../utils/find-live-meeting.js";
+import { resolveMeetingTitle } from "../../utils/meeting-title.js";
 import { rosterEmbed } from "../../ui/embeds/roster.embed.js";
 import { replyWithError } from "../../ui/reply-error.js";
 
@@ -15,12 +16,9 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   if (!meeting) return;
 
   try {
-    const [report, meetingType] = await Promise.all([
-      apiClient.meetings.getReport(meeting.id),
-      apiClient.meetingTypes.get(meeting.meetingType),
-    ]);
+    const [report, title] = await Promise.all([apiClient.meetings.getReport(meeting.id), resolveMeetingTitle(meeting)]);
 
-    await interaction.editReply({ content: null, embeds: [rosterEmbed(meetingType.name, report)], components: [] });
+    await interaction.editReply({ content: null, embeds: [rosterEmbed(title, report)], components: [] });
   } catch (error) {
     await replyWithError(interaction, error, { mode: "editReply", fallbackMessage: "Something went wrong." });
   }

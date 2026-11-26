@@ -9,6 +9,8 @@ import type {
   MeetingsPage,
   PauseMeetingDto,
   ResumeMeetingDto,
+  SetEventMessageDto,
+  StartEventDto,
   StartMeetingDto,
   UpdateMeetingSummaryDto,
 } from "@meeting-system/contracts";
@@ -39,29 +41,17 @@ export class MeetingLifecycleService {
       throw new ConflictException("This meeting type is archived and can't be used to start new meetings");
     }
 
-    let doc;
-    try {
-      doc = await this.meetingModel.create({
+    const doc = await this.createLiveMeeting(
+      {
         guildId: dto.guildId,
         meetingType: dto.meetingTypeId,
         voiceChannelIds: dto.voiceChannelIds,
-        status: "ACTIVE",
         startedBy: dto.startedBy,
-        startedAt: dto.observedAt,
-        endedBy: null,
-        endedAt: null,
-        cancelReason: null,
-        pauses: [],
         expectedMembers: dto.expectedMembers,
-        summary: null,
-        summaryUpdatedBy: null,
-        summaryUpdatedAt: null,
-        stats: null,
-        lastActivityAt: dto.observedAt,
-      });
-    } catch (error) {
-      translateMongoWriteError(error);
-    }
+      },
+      dto.presentMembers,
+      dto.observedAt,
+    );
 
     this.logger.log({
       meetingId: doc._id.toString(),
@@ -71,15 +61,43 @@ export class MeetingLifecycleService {
       msg: "Meeting started",
     });
 
-    // Open sessions for whoever's already in the channel when the meeting starts.
-    await this.attendanceResolver.resolvePresence(doc._id.toString(), {
-      presentMembers: dto.presentMembers,
-      observedAt: dto.observedAt,
-      scope: "PARTIAL",
-      source: "EVENT",
+    return toMeetingDto(doc);
+  }
+
+  async startEvent(dto: StartEventDto): Promise<MeetingDto> {
+    const doc = await this.createLiveMeeting(
+      {
+        guildId: dto.guildId,
+        kind: "EVENT_CHECKIN",
+        event: { title: dto.title, roleId: dto.roleId, roleNameSnapshot: dto.roleNameSnapshot, messageId: null },
+        voiceChannelIds: [dto.voiceChannelId],
+        startedBy: dto.startedBy,
+        expectedMembers: [],
+      },
+      dto.presentMembers,
+      dto.observedAt,
+    );
+
+    this.logger.log({
+      meetingId: doc._id.toString(),
+      guildId: dto.guildId,
+      discordUserId: dto.startedBy,
+      msg: "Event check-in meeting started",
     });
 
     return toMeetingDto(doc);
+  }
+
+  async setEventMessage(id: string, dto: SetEventMessageDto): Promise<MeetingDto> {
+    const updated = await this.meetingModel.findOneAndUpdate(
+      { _id: id, kind: "EVENT_CHECKIN" },
+      { "event.messageId": dto.messageId },
+      { new: true },
+    );
+    if (!updated) {
+      throw new NotFoundException(`Event meeting ${id} not found`);
+    }
+    return toMeetingDto(updated);
   }
 
   async pause(id: string, dto: PauseMeetingDto): Promise<MeetingDto> {
@@ -223,6 +241,50 @@ export class MeetingLifecycleService {
   async listAllLive(): Promise<MeetingDto[]> {
     const docs = await this.meetingModel.find({ status: { $in: LIVE_STATUSES } });
     return docs.map(toMeetingDto);
+  }
+
+  private async createLiveMeeting(
+    fields: {
+      guildId: string;
+      kind?: "VOICE" | "EVENT_CHECKIN";
+      meetingType?: string;
+      event?: { title: string; roleId: string; roleNameSnapshot: string; messageId: string | null };
+      voiceChannelIds: string[];
+      startedBy: string;
+      expectedMembers: StartMeetingDto["expectedMembers"];
+    },
+    presentMembers: StartMeetingDto["presentMembers"],
+    observedAt: Date,
+  ) {
+    let doc;
+    try {
+      doc = await this.meetingModel.create({
+        ...fields,
+        status: "ACTIVE",
+        startedAt: observedAt,
+        endedBy: null,
+        endedAt: null,
+        cancelReason: null,
+        pauses: [],
+        summary: null,
+        summaryUpdatedBy: null,
+        summaryUpdatedAt: null,
+        stats: null,
+        lastActivityAt: observedAt,
+      });
+    } catch (error) {
+      translateMongoWriteError(error);
+    }
+
+    // Open sessions for whoever's already in the channel when the meeting starts.
+    await this.attendanceResolver.resolvePresence(doc._id.toString(), {
+      presentMembers,
+      observedAt,
+      scope: "PARTIAL",
+      source: "EVENT",
+    });
+
+    return doc;
   }
 
   /**

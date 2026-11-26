@@ -117,6 +117,118 @@ describe("MeetingLifecycleService", () => {
     });
   });
 
+  describe("startEvent", () => {
+    const eventDto = (overrides: Partial<Parameters<MeetingLifecycleService["startEvent"]>[0]> = {}) => ({
+      guildId: "guild-1",
+      title: "Intro to Git",
+      roleId: "role-event",
+      roleNameSnapshot: "Intro to Git attendee",
+      voiceChannelId: "channel-1",
+      startedBy: "manager-1",
+      presentMembers: [],
+      observedAt: new Date("2026-08-16T19:00:00Z"),
+      ...overrides,
+    });
+
+    it("creates an ACTIVE event meeting with its title and role, no meeting type and nobody expected", async () => {
+      const meeting = await service.startEvent(eventDto());
+
+      expect(meeting).toMatchObject({
+        kind: "EVENT_CHECKIN",
+        status: "ACTIVE",
+        meetingType: null,
+        voiceChannelIds: ["channel-1"],
+        expectedMembers: [],
+        event: { title: "Intro to Git", roleId: "role-event", roleNameSnapshot: "Intro to Git attendee", messageId: null },
+      });
+    });
+
+    it("opens voice sessions for whoever is already in the channel", async () => {
+      const meeting = await service.startEvent(
+        eventDto({ presentMembers: [{ discordUserId: "user-1", usernameSnapshot: "aymen", displayNameSnapshot: "Aymen" }] }),
+      );
+
+      const doc = await attendanceModel.findOne({ meeting: meeting.id, discordUserId: "user-1" });
+      expect(doc?.sessions[0]).toMatchObject({ leftAt: null });
+      expect(doc?.expected).toBe(false);
+    });
+
+    it("throws a 409 when the channel already has a live meeting", async () => {
+      await service.start(startDto());
+
+      await expect(service.startEvent(eventDto())).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("throws a 409 for a second live event in the same channel", async () => {
+      await service.startEvent(eventDto());
+
+      await expect(service.startEvent(eventDto())).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("allows a second live event in a different channel", async () => {
+      await service.startEvent(eventDto());
+
+      await expect(service.startEvent(eventDto({ voiceChannelId: "channel-2" }))).resolves.toMatchObject({ status: "ACTIVE" });
+    });
+
+    it("can be paused, resumed and ended like any meeting", async () => {
+      const meeting = await service.startEvent(eventDto());
+      const at = new Date("2026-08-16T19:30:00Z");
+
+      await expect(service.pause(meeting.id, { pausedBy: "manager-1", observedAt: at })).resolves.toMatchObject({ status: "PAUSED" });
+      await expect(
+        service.resume(meeting.id, { resumedBy: "manager-1", observedAt: at, presentMembers: [] }),
+      ).resolves.toMatchObject({ status: "ACTIVE" });
+      await expect(service.end(meeting.id, { endedBy: "manager-1", observedAt: at })).resolves.toMatchObject({
+        status: "COMPLETED",
+        kind: "EVENT_CHECKIN",
+      });
+    });
+
+    it("keeps reading a meeting stored before kinds existed as a voice meeting", async () => {
+      const legacy = await meetingModel.collection.insertOne({
+        guildId: "guild-1",
+        meetingType: new Types.ObjectId(meetingTypeId),
+        voiceChannelIds: ["channel-9"],
+        status: "ACTIVE",
+        startedBy: "manager-1",
+        startedAt: new Date(),
+        pauses: [],
+        expectedMembers: [],
+        createdAt: new Date(),
+      });
+
+      const meeting = await service.getById(legacy.insertedId.toString());
+
+      expect(meeting).toMatchObject({ kind: "VOICE", event: null });
+    });
+  });
+
+  describe("setEventMessage", () => {
+    it("records the check-in message id on an event meeting", async () => {
+      const event = await service.startEvent({
+        guildId: "guild-1",
+        title: "Intro to Git",
+        roleId: "role-event",
+        roleNameSnapshot: "Attendee",
+        voiceChannelId: "channel-1",
+        startedBy: "manager-1",
+        presentMembers: [],
+        observedAt: new Date("2026-08-16T19:00:00Z"),
+      });
+
+      const updated = await service.setEventMessage(event.id, { messageId: "message-1" });
+
+      expect(updated.event?.messageId).toBe("message-1");
+    });
+
+    it("refuses to set it on a voice meeting", async () => {
+      const voice = await service.start(startDto());
+
+      await expect(service.setEventMessage(voice.id, { messageId: "message-1" })).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe("pause / resume", () => {
     it("pausing records a pauses[] entry with resumedAt null", async () => {
       const meeting = await service.start(startDto());

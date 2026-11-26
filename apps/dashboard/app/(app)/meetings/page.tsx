@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, meetingLabel } from "@/lib/format";
 
 const STATUS_FILTERS: { label: string; value: MeetingStatus | undefined }[] = [
   { label: "All", value: undefined },
@@ -83,7 +83,7 @@ export default async function MeetingsPage({
                   <tr key={meeting.id} className="hover:bg-slate-50">
                     <td className="py-2 pr-4">
                       <Link href={`/meetings/${meeting.id}`} className="font-medium text-slate-900 hover:underline">
-                        {typeNames[meeting.meetingType] ?? "Meeting"}
+                        {meetingLabel(meeting, typeNames)}
                       </Link>
                     </td>
                     <td className="py-2 pr-4 text-slate-600">{formatDateTime(meeting.startedAt)}</td>

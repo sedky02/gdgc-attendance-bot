@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import { MeetingStatus } from "@meeting-system/contracts";
+import { MeetingKind, MeetingStatus } from "@meeting-system/contracts";
 import { Schema as MongooseSchema, Types, type HydratedDocument } from "mongoose";
 
 @Schema({ _id: false })
@@ -41,13 +41,35 @@ export class MeetingStats {
 }
 export const MeetingStatsSchema = SchemaFactory.createForClass(MeetingStats);
 
+@Schema({ _id: false })
+export class EventDetails {
+  @Prop({ type: String, required: true })
+  title: string;
+
+  @Prop({ type: String, required: true })
+  roleId: string;
+
+  @Prop({ type: String, required: true })
+  roleNameSnapshot: string;
+
+  @Prop({ type: String, default: null })
+  messageId: string | null;
+}
+export const EventDetailsSchema = SchemaFactory.createForClass(EventDetails);
+
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class Meeting {
   @Prop({ type: String, required: true })
   guildId: string;
 
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: "MeetingType", required: true })
-  meetingType: Types.ObjectId;
+  @Prop({ type: String, enum: MeetingKind.options, default: "VOICE" })
+  kind: (typeof MeetingKind.options)[number];
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: "MeetingType", default: null })
+  meetingType: Types.ObjectId | null;
+
+  @Prop({ type: EventDetailsSchema, default: null })
+  event: EventDetails | null;
 
   @Prop({ type: [String], required: true })
   voiceChannelIds: string[];

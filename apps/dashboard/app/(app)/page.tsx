@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LiveActiveMeetings } from "@/components/meetings/live-active-meetings";
 import { BotStatusCard } from "@/components/bot/bot-status-card";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, meetingLabel } from "@/lib/format";
 
 export default async function OverviewPage() {
   const session = await auth();
@@ -60,7 +60,7 @@ export default async function OverviewPage() {
             {recentMeetings.items.slice(0, 5).map((meeting) => (
               <li key={meeting.id} className="flex items-center justify-between py-2">
                 <Link href={`/meetings/${meeting.id}`} className="text-sm font-medium text-slate-900 hover:underline">
-                  {typeNames[meeting.meetingType] ?? "Meeting"}
+                  {meetingLabel(meeting, typeNames)}
                 </Link>
                 <div className="flex items-center gap-3 text-xs text-slate-500">
                   <span>{formatDateTime(meeting.startedAt)}</span>

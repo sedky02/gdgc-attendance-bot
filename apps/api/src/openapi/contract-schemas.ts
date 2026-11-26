@@ -7,12 +7,15 @@ import {
   CancelMeetingDto,
   CreateMeetingTypeDto,
   EndMeetingDto,
+  EventCheckinSchema,
+  EventDetailsSchema,
   ExpectedMemberSchema,
   HealthResponseDto,
   ListActiveMeetingsQueryDto,
   ListMeetingTypesQueryDto,
   ListMeetingsQueryDto,
   ManualAttendanceDto,
+  MeetingKind,
   MeetingPauseSchema,
   MeetingReportSchema,
   MeetingSchema,
@@ -28,7 +31,10 @@ import {
   SessionListSchema,
   SessionSchema,
   SessionSource,
+  SetEventMessageDto,
+  StartEventDto,
   StartMeetingDto,
+  SubmitCheckinDto,
   SyncAttendanceDto,
   UpdateAttendanceDto,
   UpdateMeetingSummaryDto,
@@ -51,6 +57,7 @@ export const CONTRACT_SCHEMAS = {
   // first one happened to land (`Meeting/properties/status`), which is
   // technically resolvable and completely unreadable.
   MeetingStatus,
+  MeetingKind,
   SessionSource,
 
   // Meeting types
@@ -74,6 +81,13 @@ export const CONTRACT_SCHEMAS = {
   UpdateMeetingSummaryDto,
   ListMeetingsQueryDto,
   ListActiveMeetingsQueryDto,
+
+  // Event check-ins
+  EventDetails: EventDetailsSchema,
+  EventCheckin: EventCheckinSchema,
+  StartEventDto,
+  SetEventMessageDto,
+  SubmitCheckinDto,
 
   // Attendance
   Attendance: AttendanceSchema,

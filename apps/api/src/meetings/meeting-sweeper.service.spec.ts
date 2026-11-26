@@ -205,4 +205,24 @@ describe("MeetingSweeperService", () => {
     expect(attendance?.sessions[0].leftAt).toEqual(lastActivityAt);
     expect(attendance?.stats).toMatchObject({ totalDurationMs: expectedDurationMs, sessionCount: 1, latenessMs: 0 });
   });
+
+  it("treats an event check-in meeting like any voice meeting: an empty channel for 15+ minutes ends it", async () => {
+    const lastActivityAt = new Date(Date.now() - 20 * 60 * 1000);
+    const meeting = await meetingModel.create({
+      ...baseMeeting,
+      meetingType: null,
+      kind: "EVENT_CHECKIN",
+      event: { title: "Intro to Git", roleId: "role-event", roleNameSnapshot: "Attendee", messageId: null },
+      voiceChannelIds: ["channel-event"],
+      status: "ACTIVE",
+      startedAt: new Date(Date.now() - 60 * 60 * 1000),
+      lastActivityAt,
+    });
+
+    await sweeper.sweep();
+
+    const swept = await meetingModel.findById(meeting._id);
+    expect(swept?.status).toBe("COMPLETED");
+    expect(swept?.endedAt).toEqual(lastActivityAt);
+  });
 });

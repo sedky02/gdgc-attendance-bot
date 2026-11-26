@@ -5,7 +5,16 @@ export function toMeetingDto(doc: MeetingDocument): MeetingDto {
   return {
     id: doc._id.toString(),
     guildId: doc.guildId,
-    meetingType: doc.meetingType.toString(),
+    kind: doc.kind ?? "VOICE",
+    meetingType: doc.meetingType ? doc.meetingType.toString() : null,
+    event: doc.event
+      ? {
+          title: doc.event.title,
+          roleId: doc.event.roleId,
+          roleNameSnapshot: doc.event.roleNameSnapshot,
+          messageId: doc.event.messageId ?? null,
+        }
+      : null,
     voiceChannelIds: doc.voiceChannelIds,
     status: doc.status,
 

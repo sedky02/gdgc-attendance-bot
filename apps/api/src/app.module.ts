@@ -9,6 +9,7 @@ import { InternalModule } from "./internal/internal.module.js";
 import { MeetingTypesModule } from "./meeting-types/meeting-types.module.js";
 import { MeetingsModule } from "./meetings/meetings.module.js";
 import { AttendanceModule } from "./attendance/attendance.module.js";
+import { EventCheckinsModule } from "./event-checkins/event-checkins.module.js";
 import { ReportsModule } from "./reports/reports.module.js";
 import { REDACTED_REQUEST_LOG_PATHS } from "./common/logging/request-log-redaction.js";
 
@@ -33,6 +34,7 @@ import { REDACTED_REQUEST_LOG_PATHS } from "./common/logging/request-log-redacti
     MeetingTypesModule,
     MeetingsModule,
     AttendanceModule,
+    EventCheckinsModule,
     ReportsModule,
   ],
 })
