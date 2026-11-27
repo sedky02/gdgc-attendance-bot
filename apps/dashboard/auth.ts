@@ -17,6 +17,10 @@ export const { handlers, signIn, signOut, auth, unstable_update }: NextAuthResul
       // undefined and Discord rejects the OAuth request.
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      // Discord now returns an RFC 9207 `iss` param on the callback. Auth.js's
+      // Discord provider declares no issuer, so it validates against a
+      // placeholder ("https://authjs.dev") and rejects every sign-in.
+      issuer: "https://discord.com",
       authorization: { params: { scope: "identify guilds" } },
     }),
     ...(isDemoMode()
